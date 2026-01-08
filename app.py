@@ -5,18 +5,51 @@ import os
 app = Flask(__name__)
 
 def get_connection():
-   
     server = os.environ.get("DB_HOST")
     database = os.environ.get("DB_NAME", "master")
     user = os.environ.get("DB_USER")
     password = os.environ.get("DB_PASSWORD")
     port = os.environ.get("DB_PORT", "1433")
+    # validate required env vars early for clearer errors
+    if not server or not user or not password:
+        raise RuntimeError("Missing required DB env vars: DB_HOST, DB_USER, DB_PASSWORD")
+
+    # Detect available ODBC drivers and pick a suitable SQL Server driver
+    available_drivers = pyodbc.drivers()
+    print("Available ODBC drivers:", available_drivers)
+    preferred = [
+        "ODBC Driver 18 for SQL Server",
+        "ODBC Driver 17 for SQL Server",
+        "ODBC Driver 13 for SQL Server",
+        "ODBC Driver 11 for SQL Server",
+        "SQL Server",
+        "FreeTDS"
+    ]
+    driver = None
+    for d in preferred:
+        if d in available_drivers:
+            driver = d
+            break
+
+    if not driver:
+        if available_drivers:
+            raise RuntimeError(
+                "No suitable ODBC driver found. Available drivers: {}. "
+                "Install 'msodbcsql18' (Microsoft ODBC driver) or ensure unixODBC and a compatible driver are installed.".format(available_drivers)
+            )
+        else:
+            raise RuntimeError(
+                "No ODBC drivers detected (pyodbc found but no drivers). "
+                "Install unixODBC and a SQL Server ODBC driver (msodbcsql18) in your image."
+            )
+
     conn_str = (
+        f"DRIVER={{{driver}}};"
         f"SERVER={server},{port};"
         f"DATABASE={database};"
         f"UID={user};"
         f"PWD={password};"
-        "Encrypt=no;"
+        "Encrypt=no;TrustServerCertificate=yes;"
     )
     return pyodbc.connect(conn_str, autocommit=False)
 
