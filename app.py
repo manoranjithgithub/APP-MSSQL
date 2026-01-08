@@ -5,18 +5,22 @@ import os
 app = Flask(__name__)
 
 def get_connection():
-   
+    driver = "ODBC Driver 18 for SQL Server"
     server = os.environ.get("DB_HOST")
     database = os.environ.get("DB_NAME", "master")
     user = os.environ.get("DB_USER")
     password = os.environ.get("DB_PASSWORD")
     port = os.environ.get("DB_PORT", "1433")
+    # validate required env vars early for clearer errors
+    if not server or not user or not password:
+        raise RuntimeError("Missing required DB env vars: DB_HOST, DB_USER, DB_PASSWORD")
     conn_str = (
+        f"DRIVER={{{driver}}};"
         f"SERVER={server},{port};"
         f"DATABASE={database};"
         f"UID={user};"
         f"PWD={password};"
-        "Encrypt=no;"
+        "Encrypt=no;TrustServerCertificate=yes;"
     )
     return pyodbc.connect(conn_str, autocommit=False)
 
